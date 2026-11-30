@@ -40,6 +40,7 @@ regex:(^|\s|\()#(\d{2,})==>\1dlang/dmd!\2
 (cherry picked from commit 10323166d86b9519c41a13c1a3bdf4a469562eb1)==>(cherry picked from commit 2863ebeaf853b0f9a39fb541aecd53c89cca5d93)
 (added by 53e3cdde4b,==>(added by 504c42f405,
 (cherry picked from commit b892690c39b9ee7192ec9c445dd4c8f217803f80)==>(cherry picked from commit adaa4c7734109de675a844a8748e02bc2543c7c6)
+(cherry picked from commit a43d9b72897945c01044f33fdd64bc9d598f72d8)==>(cherry picked from commit 2a15ed8295c562a7f1fe0a4b3ee29007a1b6edef)
 This reverts commit fa1f860e4be6a0d796a47329be110be14fc1d667==>This reverts commit 601bef533244166f1f114d424e6d3b3f8119d697
 This reverts commit 4b76bfcb2eb24bb8786bd293201a5711fbf747fe==>This reverts commit 601bef533244166f1f114d424e6d3b3f8119d697
 EOF
