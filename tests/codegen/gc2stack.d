@@ -1,4 +1,5 @@
 // RUN: %ldc -O2 -c -output-ll -of=%t.ll %s && FileCheck %s < %t.ll
+// RUN: %ldc -O3 -c -output-ll -of=%t.ll %s && FileCheck %s < %t.ll
 // RUN: %ldc -O2 -disable-gc2stack -c -output-ll -of=%t.ll %s && FileCheck %s --check-prefix NOOPT < %t.ll
 
 class Bar
@@ -138,4 +139,151 @@ int bzz3()
   i.i = 42;
   // CHECK: ret
   return i.i;
+}
+
+// Regression tests for issue #5314. Dynamic allocas at these call sites
+// would consume additional stack space on each iteration. Volatile stores
+// keep the allocations observable without making their pointers escape.
+import core.volatile : volatileStore;
+
+extern(C) void* _d_allocmemory(size_t size);
+
+// CHECK-LABEL: define{{.*}}gc2stackDynamicLoop
+// CHECK-NOT: alloca
+// CHECK: call{{.*}}@_d_newarrayT(
+// CHECK-NOT: alloca
+// CHECK: {{^}}}
+void gc2stackDynamicLoop(size_t n)
+{
+    foreach (i; 0 .. n)
+    {
+        auto a = new ubyte[8 + i % 9];
+        volatileStore(a.ptr, cast(ubyte)i);
+    }
+}
+
+// Also covers a single basic block with an edge back to itself.
+// CHECK-LABEL: define{{.*}}gc2stackDynamicUntypedLoop
+// CHECK-NOT: alloca
+// CHECK: call{{.*}}@_d_allocmemory(
+// CHECK-NOT: alloca
+// CHECK: {{^}}}
+void gc2stackDynamicUntypedLoop(size_t n)
+{
+    foreach (i; 0 .. n)
+    {
+        auto p = cast(ubyte*)_d_allocmemory(8 + i % 9);
+        volatileStore(p, cast(ubyte)i);
+    }
+}
+
+// A loop-invariant runtime size would still require a call-site alloca,
+// so it must remain a GC allocation inside the loop.
+// CHECK-LABEL: define{{.*}}gc2stackInvariantLoop
+// CHECK-NOT: alloca
+// CHECK: call{{.*}}@_d_allocmemory(
+// CHECK-NOT: alloca
+// CHECK: {{^}}}
+void gc2stackInvariantLoop(size_t n)
+{
+    const size = 8 + n % 9;
+    foreach (i; 0 .. n)
+    {
+        auto p = cast(ubyte*)_d_allocmemory(size);
+        volatileStore(p, cast(ubyte)i);
+    }
+}
+
+// Multiple entries into this cycle prevent LoopInfo from describing it as
+// a natural loop. Both entries must be considered when checking promotion.
+// CHECK-LABEL: define{{.*}}gc2stackIrreducibleLoop
+// CHECK-NOT: alloca
+// CHECK: call{{.*}}@_d_allocmemory(
+// CHECK-NOT: alloca
+// CHECK: {{^}}}
+void gc2stackIrreducibleLoop(size_t n, bool side)
+{
+    size_t i;
+    if (side)
+        goto right;
+left:
+    if (i >= n)
+        return;
+    volatileStore(cast(ubyte*)_d_allocmemory(8 + i % 9), cast(ubyte)i);
+    ++i;
+right:
+    if (i & 1)
+        goto left;
+    if (i >= n)
+        return;
+    ++i;
+    goto left;
+}
+
+// Constant sizes remain promotable in loops: the alloca is in the entry block.
+// CHECK-LABEL: define{{.*}}gc2stackConstantLoop
+// NOOPT-LABEL: define{{.*}}gc2stackConstantLoop
+// NOOPT: call{{.*}}@_d_newarrayT(
+// NOOPT: {{^}}}
+// CHECK-NOT: @_d_newarrayT(
+// CHECK: alloca i8, i32 16
+// CHECK-NOT: @_d_newarrayT(
+// CHECK: br
+// CHECK-NOT: @_d_newarrayT(
+// CHECK: {{^}}}
+void gc2stackConstantLoop(size_t n)
+{
+    foreach (i; 0 .. n)
+    {
+        auto a = new ubyte[16];
+        volatileStore(a.ptr, cast(ubyte)i);
+    }
+}
+
+// CHECK-LABEL: define{{.*}}gc2stackConstantUntypedLoop
+// NOOPT-LABEL: define{{.*}}gc2stackConstantUntypedLoop
+// NOOPT: call{{.*}}@_d_allocmemory(
+// NOOPT: {{^}}}
+// CHECK-NOT: @_d_allocmemory(
+// CHECK: alloca i8, i32 16
+// CHECK-NOT: @_d_allocmemory(
+// CHECK: br
+// CHECK-NOT: @_d_allocmemory(
+// CHECK: {{^}}}
+void gc2stackConstantUntypedLoop(size_t n)
+{
+    foreach (i; 0 .. n)
+    {
+        auto p = cast(ubyte*)_d_allocmemory(16);
+        volatileStore(p, cast(ubyte)i);
+    }
+}
+
+// Dynamic sizes remain promotable outside cycles.
+// CHECK-LABEL: define{{.*}}gc2stackDynamicOnce
+// NOOPT-LABEL: define{{.*}}gc2stackDynamicOnce
+// NOOPT: call{{.*}}@_d_newarrayT(
+// NOOPT: {{^}}}
+// CHECK-NOT: @_d_newarrayT(
+// CHECK: alloca i8, i32 %
+// CHECK-NOT: @_d_newarrayT(
+// CHECK: {{^}}}
+void gc2stackDynamicOnce(size_t n)
+{
+    auto a = new ubyte[8 + n % 9];
+    volatileStore(a.ptr, cast(ubyte)n);
+}
+
+// CHECK-LABEL: define{{.*}}gc2stackDynamicUntypedOnce
+// NOOPT-LABEL: define{{.*}}gc2stackDynamicUntypedOnce
+// NOOPT: call{{.*}}@_d_allocmemory(
+// NOOPT: {{^}}}
+// CHECK-NOT: @_d_allocmemory(
+// CHECK: alloca i8, i32 %
+// CHECK-NOT: @_d_allocmemory(
+// CHECK: {{^}}}
+void gc2stackDynamicUntypedOnce(size_t n)
+{
+    auto p = cast(ubyte*)_d_allocmemory(8 + n % 9);
+    volatileStore(p, cast(ubyte)n);
 }
