@@ -6,6 +6,7 @@
 #### Platform support
 
 #### Bug fixes
+- GC2Stack: Avoid stack overflows caused by promoting dynamically sized GC allocations inside loops to the stack at `-O2`/`-O3`. (#5314)
 - Android:
   - Fix some `signal.h` bindings in druntime. This also fixes `ldc2` stack-corruption crashes with the prebuilt Android packages. (#4383, #5321, #5323)
   - Handle TLS segment alignment requirements for ARM and AArch64 binaries. (#5325)

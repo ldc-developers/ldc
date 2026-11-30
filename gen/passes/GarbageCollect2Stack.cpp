@@ -19,6 +19,8 @@
 #include "llvm/Pass.h"
 #include "llvm/Analysis/CallGraph.h"
 #include "llvm/Analysis/ValueTracking.h"
+#include "llvm/ADT/SCCIterator.h"
+#include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/ADT/SmallSet.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/Statistic.h"
@@ -27,6 +29,7 @@
 #if LLVM_VERSION_MAJOR >= 21
 #include "llvm/IR/AbstractCallSite.h"
 #endif
+#include "llvm/IR/CFG.h"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/DataLayout.h"
 #include "llvm/IR/Dominators.h"
@@ -62,6 +65,7 @@ struct G2StackAnalysis {
   const llvm::Module &M;
   llvm::CallGraph *CG;
   llvm::CallGraphNode *CGNode;
+  llvm::SmallPtrSet<llvm::BasicBlock *, 32> CyclicBlocks;
 
   llvm::Type *getTypeFor(llvm::Value *typeinfo, unsigned OperandNo) const;
 };
@@ -148,6 +152,11 @@ bool ArrayFI::analyze(CallBase *CB, const G2StackAnalysis &A) {
   }
 
   arrSize = CB->getArgOperand(ArrSizeArgNr);
+  // Dynamic allocas stay at the call site and can accumulate across iterations.
+  if (!isa<Constant>(arrSize) && A.CyclicBlocks.count(CB->getParent())) {
+    return false;
+  }
+
   Value *TypeInfo = CB->getArgOperand(TypeInfoArgNr);
   Ty = A.getTypeFor(TypeInfo, 1);
   // If the user explicitly disabled the limits, don't even check
@@ -249,6 +258,10 @@ bool UntypedMemoryFI::analyze(CallBase *CB, const G2StackAnalysis &A) {
   }
 
   SizeArg = CB->getArgOperand(SizeArgNr);
+  // Constant-size allocations are hoisted to the entry block by promote().
+  if (!isa<Constant>(SizeArg) && A.CyclicBlocks.count(CB->getParent())) {
+    return false;
+  }
 
   // If the user explicitly disabled the limits, don't even check
   // whether the allocated size fits in 32 bits. This could cause
@@ -404,6 +417,17 @@ bool GarbageCollect2Stack::run(Function &F, std::function<DominatorTree& ()> get
   BasicBlock &Entry = F.getEntryBlock();
 
   IRBuilder<> AllocaBuilder(&Entry, Entry.begin());
+
+  // Use SCCs to include irreducible cycles as well as natural loops.
+  // hasCycle() also recognizes single-block self-loops.
+  // Removing invokes below only removes CFG edges, so this set remains
+  // conservative throughout the pass. Unreachable blocks cannot execute.
+  for (auto SCC = scc_begin(&F); !SCC.isAtEnd(); ++SCC) {
+    if (!SCC.hasCycle())
+      continue;
+    for (BasicBlock *Block : *SCC)
+      A.CyclicBlocks.insert(Block);
+  }
 
   bool Changed = false;
   for (auto &BB : F) {
