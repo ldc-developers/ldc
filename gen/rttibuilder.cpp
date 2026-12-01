@@ -21,7 +21,6 @@
 #include "gen/tollvm.h"
 #include "ir/iraggr.h"
 #include "ir/irfunction.h"
-#include "ir/irtypeclass.h"
 
 using namespace dmd;
 
@@ -38,7 +37,7 @@ RTTIBuilder::RTTIBuilder(Type *baseType) {
     // just start with adding the vtbl
     push(baseir->getVtblSymbol());
     // and monitor
-    if (getIrType(cd->type)->isClass()->hasMonitor())
+    if (cd->hasMonitor())
       push_null_vp();
   }
 }
