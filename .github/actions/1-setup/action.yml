@@ -56,7 +56,7 @@ runs:
       shell: bash
       run: |
         set -eux
-        major='${{ inputs.clang_major }}'
+        major=22 # TODO (llvm@23 not cached yet by GHA): '${{ inputs.clang_major }}'
         brew install llvm@$major lld@$major
         # https://github.com/llvm/llvm-project/issues/155531#issuecomment-3229499205
         if [[ '${{ inputs.arch }}' == arm64 ]]; then
@@ -75,11 +75,11 @@ runs:
       run: |
         set -eux
         cd ..
-        version='${{ inputs.clang_major }}.1.8'
-        curl -fL --retry 3 --max-time 300 -o clang.exe \
-          https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/LLVM-$version-win64.exe
-        ./clang.exe //S # double-slash for bash
-        rm clang.exe
+        version='${{ inputs.clang_major }}.1.7'
+        curl -fL --retry 3 --max-time 300 -o clang.msi \
+          https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/LLVM-$version-win64.msi
+        msiexec.exe //qn //i clang.msi # double-slashes to prevent bash from path-conversion
+        rm clang.msi
         # C:\Program Files\LLVM\bin should already be in PATH
         clang-cl --version
 
