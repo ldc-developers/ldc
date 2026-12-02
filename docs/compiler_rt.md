@@ -22,6 +22,7 @@ Below you will find a list of popular Linux distributions and the name of the `c
 
 - Debian/Ubuntu: `libclang-rt-dev`
 - Fedora: `compiler-rt`
+- openSUSE: `clang`
 - Arch: `compiler-rt`
 - Gentoo: `compiler-rt-sanitizers`
 
@@ -41,6 +42,7 @@ Remember to adapt them to the appropriate version of the package you have instal
 
 - Debian/Ubuntu: `/usr/lib/llvm-<major_version>/lib/clang/<major_version>/lib/linux/`
 - Fedora: `/usr/lib/clang/<major_version>/lib/x86_64-redhat-linux-gnu/`
+- openSUSE: `/usr/lib64/clang/<major_version>/lib/linux/`
 - Arch: `/usr/lib/clang/<major_version>/lib/linux/`
 - Gentoo: `/usr/lib/clang/<major_version>/lib/linux/`
 
