@@ -79,26 +79,23 @@ DValue *DtoNewClass(Loc loc, TypeClass *tc, NewExp *newexp) {
 
   // allocate
   LLValue *mem;
-  bool doInit = true;
+  bool initVptrOnly = false;
   if (newexp->placement) {
     mem = DtoLVal(newexp->placement);
   } else if (newexp->onstack) {
     mem = DtoRawAlloca(irClass->getLLStructType(), tc->sym->alignsize,
                        ".newclass_alloca");
-  } else if (global.params.ehnogc && newexp->thrownew) {
-    // _d_newThrowable template lowering
+  } else {
+    // _d_newclassT / _d_newThrowable template lowering
     assert(newexp->lowering);
     mem = DtoRVal(newexp->lowering);
-    doInit = false;
-  } else {
-    llvm::Function *fn = getRuntimeFunction(loc, gIR->module, "_d_allocclass");
-    LLConstant *ci = irClass->getClassInfoSymbol();
-    mem = gIR->CreateCallOrInvoke(fn, ci, ".newclass_gc");
+    // The init symbol is already blitted;
+    // re-init the vptr to help with devirtualization.
+    initVptrOnly = true;
   }
 
   // init
-  if (doInit)
-    DtoInitClass(tc, mem);
+  DtoInitClass(tc, mem, initVptrOnly);
 
   // init inner-class outer reference
   if (newexp->thisexp) {
@@ -138,27 +135,30 @@ DValue *DtoNewClass(Loc loc, TypeClass *tc, NewExp *newexp) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void DtoInitClass(TypeClass *tc, LLValue *dst) {
+void DtoInitClass(TypeClass *tc, LLValue *dst, bool vptrOnly) {
   DtoResolveClass(tc->sym);
 
   IrClass *irClass = getIrAggr(tc->sym);
   llvm::StructType *st = irClass->getLLStructType();
 
-  // Set vtable field. Doing this seperately might be optimized better.
-  LLValue *tmp = DtoGEP(st, dst, 0u, 0, "vtbl");
+  // Set vptr field. Doing this separately helps with devirtualization.
+  LLValue *tmp = DtoGEP(st, dst, 0u, 0, "vptr");
   LLValue *val = irClass->getVtblSymbol();
   DtoStore(val, tmp);
 
+  if (vptrOnly)
+    return;
+
   // For D classes, set the monitor field to null.
-  const bool isCPPclass = tc->sym->isCPPclass() ? true : false;
-  if (!isCPPclass) {
+  const bool hasMonitor = tc->sym->hasMonitor();
+  if (hasMonitor) {
     tmp = DtoGEP(st, dst, 0, 1, "monitor");
     val = LLConstant::getNullValue(st->getElementType(1));
     DtoStore(val, tmp);
   }
 
   // Copy the rest from the static initializer, if any.
-  unsigned const firstDataIdx = isCPPclass ? 1 : 2;
+  unsigned const firstDataIdx = hasMonitor ? 2 : 1;
   uint64_t const dataBytes =
       tc->sym->structsize - target.ptrsize * firstDataIdx;
   if (dataBytes == 0) {
@@ -211,6 +211,9 @@ void DtoFinalizeScopeClass(Loc loc, DValue *dval,
 
   // no dtors => only finalize (via druntime call) if monitor is set,
   // see https://github.com/ldc-developers/ldc/issues/2515
+  if (!cd->hasMonitor())
+    return;
+
   llvm::BasicBlock *ifbb = gIR->insertBB("if");
   llvm::BasicBlock *endbb = gIR->insertBBAfter(ifbb, "endif");
 

@@ -8,10 +8,10 @@
 import ldc.dcompute;
 import ldc.opencl;
 
-// CHECK-DAG: %"ldc.dcompute.Pointer!(AddrSpace.Global, image1d_ro_t).Pointer" = type { ptr addrspace(1) }
-// CHECK-DAG: %"ldc.dcompute.Pointer!(AddrSpace.Global, image1d_wo_t).Pointer" = type { ptr addrspace(1) }
+// CHECK-DAG: %"ldc.dcompute.Pointer!(AddrSpace.Global, image1d_ro_t)" = type { ptr addrspace(1) }
+// CHECK-DAG: %"ldc.dcompute.Pointer!(AddrSpace.Global, image1d_wo_t)" = type { ptr addrspace(1) }
 // address-space number change with LLVM v23: shared 2 => 3
-// CHECK-DAG: %"ldc.dcompute.Pointer!(AddrSpace.Shared, sampler_t).Pointer" = type { ptr addrspace([[SHARED:2|3]]) }
+// CHECK-DAG: %"ldc.dcompute.Pointer!(AddrSpace.Shared, sampler_t)" = type { ptr addrspace([[SHARED:2|3]]) }
 
 pragma(mangle,"__translate_sampler_initializer")
     Sampler makeSampler(int);
