@@ -62,6 +62,7 @@ the full feature set of official packages from GitHub**):
 | Homebrew     | `brew install ldc`                           |
 | Nix/NixOS    | `nix-env -i ldc`                             |
 | OpenBSD      | `pkg_add ldc`                                |
+| openSUSE     | `zypper install ldc`                         |
 | Snap         | `snap install --classic --channel=edge ldc2` |
 | Ubuntu       | `apt install ldc`                            |
 | Void         | `xbps-install -S ldc`                        |
