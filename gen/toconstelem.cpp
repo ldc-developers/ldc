@@ -112,8 +112,7 @@ public:
     LLType *t = DtoType(e->type);
     if (isaPointer(t)) {
       Logger::println("pointer");
-      LLConstant *i = LLConstantInt::get(
-          DtoSize_t(), static_cast<uint64_t>(e->getInteger()), false);
+      LLConstant *i = DtoConstSize_t(e->getInteger());
       result = llvm::ConstantExpr::getIntToPtr(i, t);
     } else {
       assert(llvm::isa<LLIntegerType>(t));

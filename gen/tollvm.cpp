@@ -473,7 +473,11 @@ LLValue *DtoMemCmp(LLValue *lhs, LLValue *rhs, LLValue *nbytes) {
 ////////////////////////////////////////////////////////////////////////////////
 
 llvm::ConstantInt *DtoConstSize_t(uint64_t i) {
-  return LLConstantInt::get(DtoSize_t(), i, false);
+  return LLConstantInt::get(DtoSize_t(), i, /*IsSigned=*/false
+#if LLVM_VERSION_MAJOR >= 23
+                            , /*ImplicitTrunc=*/true
+#endif
+  );
 }
 llvm::ConstantInt *DtoConstUlong(uint64_t i) {
   return LLConstantInt::get(LLType::getInt64Ty(gIR->context()), i, false);
