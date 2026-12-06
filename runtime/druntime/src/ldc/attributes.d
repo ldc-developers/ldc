@@ -11,12 +11,19 @@ module ldc.attributes;
 private alias AliasSeq(TList...) = TList;
 
 /**
- * Specifies that the function returns `null` or a pointer to at least a
- * certain number of allocated bytes. `sizeArgIdx` and `numArgIdx` specify
- * the 0-based index of the function arguments that should be used to calculate
- * the number of bytes returned:
+ * Specifies that the function returns `null` or a pointer to the start of an
+ * allocation of exactly a certain number of bytes. `sizeArgIdx` and `numArgIdx`
+ * specify the 0-based index of the function arguments that should be used to
+ * calculate the number of bytes returned:
  *
  *   bytes = arg[sizeArgIdx] * (numArgIdx < 0) ? arg[numArgIdx] : 1
+ *
+ * The size is exact, not a lower bound: the optimizer assumes that no memory
+ * outside of these bytes, before or after, is accessed through the returned
+ * pointer, and doing so is undefined behavior. Do not use this attribute for
+ * functions whose result may be used beyond the requested size, e.g. up to a
+ * usable size that the allocator reports or after growing the block in place,
+ * or whose result is preceded by a header that is accessed through it.
  *
  * The optimizer may assume that an @allocSize function has no other side
  * effects and that it is valid to eliminate calls to the function if the
