@@ -99,9 +99,7 @@ Params:
 
 Returns: newly created object
 */
-// adapted for LDC
-pragma(inline, true)
-private extern (D) Object _d_newclass(bool initialize)(const ClassInfo ci)
+extern (C) Object _d_newclass(const ClassInfo ci) @weak
 {
     void* p;
     auto init = ci.initializer;
@@ -145,34 +143,11 @@ private extern (D) Object _d_newclass(bool initialize)(const ClassInfo ci)
         printf("init[4] = %x\n", (cast(uint*) init)[4]);
     }
 
-  static if (initialize) // LDC
-  {
     // initialize it
     p[0 .. init.length] = cast(void[]) init[];
-  }
 
     debug(PRINTF) printf("initialization done\n");
     return cast(Object) p;
-}
-
-version (LDC)
-{
-
-/**
- *
- */
-extern (C) Object _d_newclass(const ClassInfo ci) @weak
-{
-    return _d_newclass!true(ci);
-}
-
-// Initialization is performed in DtoNewClass(), so only allocate
-// the class in druntime (LDC issue #966).
-extern (C) Object _d_allocclass(const ClassInfo ci) @weak
-{
-    return _d_newclass!false(ci);
-}
-
 }
 
 
@@ -1098,8 +1073,8 @@ unittest
     GC.free(larr1);
 
     auto larr2 = new S[255];
-    import core.internal.gc.blockmeta : LARGEPREFIX;
-    if (cast(void*)larr1 is cast(void*)larr2.ptr - LARGEPREFIX) // reusage not guaranteed
+    import core.internal.gc.blockmeta : LARGEPREFIX_MIN;
+    if (cast(void*)larr1 is cast(void*)larr2.ptr - LARGEPREFIX_MIN) // reusage not guaranteed
     {
         auto ptr = cast(S**)larr1;
         assert(ptr[0] != p1); // 16 bytes array header
@@ -1161,4 +1136,54 @@ unittest
     {
         s.thisptr = &s;
     }
+}
+
+// test alignment
+debug(SENTINEL) {} else
+unittest
+{
+    static void testAlign(int algn)()
+    {
+        pragma(inline, false); // avoid optimizer seeing too many instructions
+        static struct S
+        {
+            align(algn) int x;
+        }
+        auto s = new S;
+        assert((cast(size_t)(&s.x) & (algn - 1)) == 0);
+
+        S[] a;
+        a ~= S(0);
+        assert((cast(size_t)(a.ptr) & (algn - 1)) == 0);
+
+        // reallocate array until deep inside large array handling
+        for (int i = 1; i < 2048; i++)
+        {
+            a ~= S(i);
+            assert((cast(size_t)(a.ptr) & (algn - 1)) == 0);
+        }
+
+        static class C
+        {
+            align(algn) int x;
+        }
+        auto c = new C;
+        assert((cast(size_t)(&c.x) & (algn - 1)) == 0);
+    }
+    // compiler supports alignment up to 32768, but can get too slow, see https://github.com/dlang/dmd/issues/23629
+    static foreach (algn; 0..13)
+        testAlign!(1 << algn)();
+}
+
+debug(SENTINEL) {} else
+unittest
+{
+    static void testAlignMalloc(int algn)()
+    {
+        // alignment larger than size
+        void* p = GC.malloc(4, GC.convertAlignmentToBlkAttr(algn));
+        assert((cast(size_t)(p) & (algn - 1)) == 0);
+    }
+    static foreach (algn; 0..23)
+        testAlignMalloc!(1 << algn)();
 }
