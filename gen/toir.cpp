@@ -908,7 +908,7 @@ public:
       LLType *elemType = DtoType(base->type);
       if (elemType->isSized()) {
         const uint64_t elemSize = gDataLayout->getTypeAllocSize(elemType);
-        if (e->offset % elemSize == 0) {
+        if (elemSize != 0 && e->offset % elemSize == 0) {
           // We can turn this into a "nice" GEP.
           const uint64_t i = e->offset / elemSize;
           // LLVM getelementptr requires that offsets are 32-bit constants
