@@ -2,10 +2,10 @@ name: "WASI: Install additional prerequisites"
 inputs:
   wasi_sdk_version:
     required: false
-    default: 34
+    default: 35
   wasmtime_version:
     required: false
-    default: 48.0.1
+    default: 51.0.1
 runs:
   using: composite
   steps:

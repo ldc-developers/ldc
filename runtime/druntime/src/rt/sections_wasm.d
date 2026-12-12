@@ -53,7 +53,14 @@ void finiSections() nothrow @nogc
 
 void[] initTLSRanges() nothrow @nogc
 {
-    return null;
+    version (WASIp3) {
+        version (LDC) {
+            import ldc.intrinsics : llvm_wasm_tls_base, llvm_wasm_tls_size;
+            return llvm_wasm_tls_base[0..llvm_wasm_tls_size!size_t];
+        } else static assert(0, "Unknown compiler for WASI");
+    } else {
+        return null;
+    }
 }
 
 void finiTLSRanges(void[] rng) nothrow @nogc
