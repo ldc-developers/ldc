@@ -100,21 +100,15 @@ FileName runCPreprocessor(FileName csrcfile, Loc loc, OutBuffer &defines) {
       args.push_back("--target=" + triple.getTriple());
 
       // propagate all enabled/disabled features to the preprocessor
-      const auto &subTarget = gTargetMachine->getMCSubtargetInfo();
 #if LLVM_VERSION_MAJOR >= 23
-      const auto &featureBits = subTarget.getFeatureBits();
+      const auto &subTarget = gTargetMachine->getMCSubtargetInfo();
 #else
-      const auto &featureBits = subTarget->getFeatureBits();
+      const auto &subTarget = *gTargetMachine->getMCSubtargetInfo();
 #endif
+      const auto &featureBits = subTarget.getFeatureBits();
 
       llvm::SmallString<64> featureString;
-      for (const auto &feature :
-#if LLVM_VERSION_MAJOR >= 23
-           subTarget.getAllProcessorFeatures()
-#else
-           subTarget->getAllProcessorFeatures()
-#endif
-           ) {
+      for (const auto &feature : subTarget.getAllProcessorFeatures()) {
         args.push_back("-Xclang");
         args.push_back("-target-feature");
         args.push_back("-Xclang");

@@ -325,10 +325,8 @@ llvm::GlobalVariable *genModuleInfo(Module *m) {
 
   // Put out module name as a 0-terminated string.
   const char *name = m->toPrettyChars();
-  const size_t len = strlen(name) + 1;
-  const auto it = llvm::IntegerType::getInt8Ty(gIR->context());
-  const auto at = llvm::ArrayType::get(it, len);
-  b.push(toConstantArray(it, at, name, len, false));
+  b.push(llvm::ConstantDataArray::getString(gIR->context(), name,
+                                            /*AddNull=*/true));
 
   // Create a global symbol with the above initialiser.
   LLGlobalVariable *moduleInfoSym = getIrModule(m)->moduleInfoSymbol();
