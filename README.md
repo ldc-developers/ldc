@@ -91,6 +91,24 @@ Similar to other LLVM-based compilers, cross-compiling with LDC is simple.
 Full instructions and example invocations are provided on the dedicated
 [Wiki page](https://wiki.dlang.org/Cross-compiling_with_LDC).
 
+Starting with LDC 1.43, official releases also provide prebuilt
+cross-compilation add-on archives named
+`ldc2-*-addon-<target OS>.tar.xz`. Unpack an add-on directly
+into your LDC installation directory, then select its target with
+`-mtriple=…` (or `dub --target=…`). The available targets include:
+
+- Windows: `x86_64-windows-msvc` and `i686-windows-msvc`; no separate SDK is required.
+- Android: `aarch64-linux-android30`, `armv7a-linux-androideabi29`,
+  `x86_64-linux-android29`, and `i686-linux-android29`; these require an Android NDK
+  and its `toolchains/llvm/prebuilt/*/bin/` directory in `PATH`.
+- WASI: `wasm32-unknown-wasip1` and `wasm32-unknown-wasip2`; these require a WASI SDK
+  and its `bin/` directory in `PATH`.
+- Emscripten: `wasm32-unknown-emscripten`; this requires an Emscripten SDK and its
+  `upstream/emscripten/` directory in `PATH`.
+
+See the [release notes](https://github.com/ldc-developers/ldc/releases) for the
+add-ons included with each release and the wiki for target-specific details.
+
 #### Targeting Android
 
 You can find full instructions on cross-compiling or natively compiling
