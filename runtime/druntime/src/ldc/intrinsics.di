@@ -738,4 +738,10 @@ pragma(LDC_intrinsic, "llvm.wasm.memory.size.i32")
 
 pragma(LDC_intrinsic, "llvm.wasm.throw")
     void llvm_wasm_throw(uint tag, void* ex);
+
+pragma(LDC_intrinsic, "llvm.wasm.tls.base")
+    void* llvm_wasm_tls_base();
+
+pragma(LDC_intrinsic, "llvm.wasm.tls.size.i#")
+    T llvm_wasm_tls_size(T)();
 } // version (WebAssembly)

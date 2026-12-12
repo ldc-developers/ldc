@@ -44,8 +44,8 @@ runs:
         cd ../ldc-build-runtime.${{ inputs.os }}-${{ inputs.arch }}
 
         export WASMTIME_BACKTRACE_DETAILS=1
-        wasmtime ./druntime-test-runner-debug
-        wasmtime ./druntime-test-runner
+        wasmtime -W component-model-threading ./druntime-test-runner-debug
+        wasmtime -W component-model-threading ./druntime-test-runner
 
     - name: Run phobos unittests
       shell: bash
@@ -59,6 +59,7 @@ runs:
 
         for testrunner in ./phobos2-test-runner*; do
           wasmtime \
+            -W component-model-threading
             --dir testrunner_tmpdir::/ \
             --dir /usr/share/zoneinfo::/tz \
             --env TZDIR=/tz/ \
@@ -90,4 +91,4 @@ runs:
           $PWD/ldc/runtime/druntime/test/importc_compare/src/importc_compare.d
 
         export WASMTIME_BACKTRACE_DETAILS=1
-        wasmtime ./importc_compare.wasm
+        wasmtime -W component-model-threading ./importc_compare.wasm
