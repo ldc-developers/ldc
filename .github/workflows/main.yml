@@ -427,6 +427,12 @@ jobs:
         with:
           os: wasip2
           arch: ${{ matrix.arch }}
+      - name: 'WASIp3: Cross-compile druntime & phobos incl. test runners & run druntime & phobos unittests'
+        if: matrix.os == 'wasi'
+        uses: ./.github/actions/5a-wasi
+        with:
+          os: wasip3
+          arch: ${{ matrix.arch }}
       - name: 'Emscripten: Cross-compile druntime & phobos incl. test runners & run druntime & phobos unittests'
         if: matrix.os == 'emscripten'
         uses: ./.github/actions/5a-emscripten
