@@ -251,7 +251,7 @@ void X86_64TargetABI::rewriteArgument(IrFuncTy &fty, IrFuncTyArg &arg,
   const auto result = regCount.trySubtract(arg);
   if (result == RegCount::ArgumentWouldFitInPartially ||
       (result == RegCount::ArgumentDoesntFitIn && &arg != fty.ret &&
-       originalLType->isAggregateType())) {
+       originalLType->isAggregateType() && DtoAlignment(arg.type) > 8)) {
     // Pass the complete aggregate byval when it cannot be assigned wholly to
     // registers, preserving its size and alignment on the stack.
     assert(originalLType->isAggregateType());
