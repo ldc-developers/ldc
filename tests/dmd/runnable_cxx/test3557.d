@@ -1,7 +1,7 @@
 /*
 https://github.com/ldc-developers/ldc/issues/3557
 
-DISABLED: win32 win64
+DISABLED: win32 win64 linux32
 REQUIRED_ARGS: -m64
 EXTRA_CPP_SOURCES: test3557.cpp
 CXXFLAGS: -std=c++11
