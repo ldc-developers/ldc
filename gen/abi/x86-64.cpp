@@ -248,13 +248,16 @@ void X86_64TargetABI::rewriteArgument(IrFuncTy &fty, IrFuncTyArg &arg,
       argTypesRewrite.applyToIfNotObsolete(arg, rewrittenType);
   }
 
-  if (regCount.trySubtract(arg) == RegCount::ArgumentWouldFitInPartially) {
-    // pass the LL aggregate with byval attribute to prevent LLVM from passing
-    // it partially in registers, partially in memory
+  const auto result = regCount.trySubtract(arg);
+  if (result == RegCount::ArgumentWouldFitInPartially ||
+      (result == RegCount::ArgumentDoesntFitIn && &arg != fty.ret &&
+       originalLType->isAggregateType())) {
+    // Pass the complete aggregate byval when it cannot be assigned wholly to
+    // registers, preserving its size and alignment on the stack.
     assert(originalLType->isAggregateType());
-    IF_LOG Logger::cout() << "Passing byval to prevent register/memory mix: "
-                          << arg.type->toChars() << " (" << *originalLType
-                          << ")\n";
+    IF_LOG Logger::cout()
+        << "Passing byval because aggregate doesn't fit in registers: "
+        << arg.type -> toChars() << " (" << *originalLType << ")\n";
     byvalRewrite.applyTo(arg);
   }
 }
