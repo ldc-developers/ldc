@@ -114,7 +114,8 @@ struct RegCount {
  * This type is used to force LLVM to pass a LL aggregate in memory,
  * on the function parameters stack. We need this to prevent LLVM
  * from passing an aggregate partially in registers, partially in
- * memory.
+ * memory, and to pass over-aligned aggregates which don't fit in the
+ * remaining registers with their full size and alignment (#3557).
  * This is achieved by passing a pointer to the aggregate and using
  * the byval LLVM attribute.
  */
@@ -257,7 +258,7 @@ void X86_64TargetABI::rewriteArgument(IrFuncTy &fty, IrFuncTyArg &arg,
     assert(originalLType->isAggregateType());
     IF_LOG Logger::cout()
         << "Passing byval because aggregate doesn't fit in registers: "
-        << arg.type -> toChars() << " (" << *originalLType << ")\n";
+        << arg.type->toChars() << " (" << *originalLType << ")\n";
     byvalRewrite.applyTo(arg);
   }
 }

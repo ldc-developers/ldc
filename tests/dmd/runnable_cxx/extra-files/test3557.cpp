@@ -1,14 +1,18 @@
+// See test3557.d. Only the SysV x86-64 calling convention is tested.
+#if defined(__x86_64__) && !defined(_WIN32)
+
+// D `long` is always 64 bits.
 struct alignas(16) S16 {
-  long value;
+  long long value;
 };
 
 struct alignas(16) Pair16 {
-  long first;
-  long second;
+  long long first;
+  long long second;
 };
 
 struct alignas(32) S32 {
-  long value;
+  long long value;
 };
 
 extern "C" int ldc3557AcceptS16_6(int, int, int, int, int, int, S16, S16, int);
@@ -59,3 +63,5 @@ extern "C" int cppCallD_Pair16_7() {
 extern "C" int cppCallD_S32_6() {
   return ldc3557AcceptS32_6(1, 2, 3, 4, 5, 6, S32{7}, S32{10}, 99);
 }
+
+#endif

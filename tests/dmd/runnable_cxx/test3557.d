@@ -1,11 +1,18 @@
 /*
 https://github.com/ldc-developers/ldc/issues/3557
 
-DISABLED: win32 win64 linux32
-REQUIRED_ARGS: -m64
+Over-aligned aggregates passed on the stack in the SysV x86-64 calling
+convention. The checks only exist for that target (see test3557.cpp); on
+other targets, this test merely compiles and links.
+
 EXTRA_CPP_SOURCES: test3557.cpp
 CXXFLAGS: -std=c++11
 */
+
+version (X86_64)
+{
+    version (Windows) {} else version = SysV_X86_64;
+}
 
 align(16) struct S16
 {
@@ -23,7 +30,7 @@ align(32) struct S32
     long value;
 }
 
-version (X86_64)
+version (SysV_X86_64)
 {
     extern(C) int cppAcceptS16_5(int, int, int, int, int, S16, S16, int);
     extern(C) int cppAcceptS16_6(int, int, int, int, int, int, S16, S16, int);
@@ -67,7 +74,7 @@ version (X86_64)
         // A 16-byte payload after a stack integer isolates aggregate alignment from tail padding.
         if (cppAcceptPair16_7(1, 2, 3, 4, 5, 6, 7, Pair16(17, 18), 99))
             failures |= 4;
-        // LDC #3557 reports this 32-byte-aligned counterpart as working.
+        // Control: a 32-byte aggregate is always passed in memory, which already worked.
         if (cppAcceptS32_6(1, 2, 3, 4, 5, 6, S32(7), S32(10), 99))
             failures |= 8;
         // Repeat representative cases with C++ as caller and D as callee.
@@ -82,21 +89,5 @@ version (X86_64)
 }
 else
 {
-    // Keep the C++ fixture linkable on targets where this SysV x86-64 test is skipped.
-    extern(C) int ldc3557AcceptS16_6(int, int, int, int, int, int, S16, S16, int)
-    {
-        return 0;
-    }
-
-    extern(C) int ldc3557AcceptPair16_7(int, int, int, int, int, int, int, Pair16, int)
-    {
-        return 0;
-    }
-
-    extern(C) int ldc3557AcceptS32_6(int, int, int, int, int, int, S32, S32, int)
-    {
-        return 0;
-    }
-
     int main() { return 0; }
 }
