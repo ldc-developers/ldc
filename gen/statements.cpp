@@ -226,7 +226,7 @@ public:
             tail = ce->getTail();
           if (auto ve = tail->isVarExp())
             if (auto vd = ve->var->isVarDeclaration())
-              if (vd->isResult() || (fd->isNRVO() && fd->nrvo_var == vd))
+              if (vd == fd->vresult || (fd->isNRVO() && fd->nrvo_var == vd))
                 constructed = true;
 
           // else store it to the caller-allocated memory
