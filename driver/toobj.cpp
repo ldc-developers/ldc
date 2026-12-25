@@ -25,6 +25,7 @@
 #include "llvm/Analysis/ProfileSummaryInfo.h"
 #include "llvm/Bitcode/BitcodeWriter.h"
 #include "llvm/IR/LegacyPassManager.h"
+#include "llvm/MC/TargetRegistry.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/FormattedStream.h"
@@ -39,6 +40,7 @@
 #include "llvm/IR/Module.h"
 #include <cstddef>
 #include <fstream>
+#include <memory>
 
 namespace llvm {
 #if LLVM_VERSION_MAJOR >= 24
@@ -92,19 +94,36 @@ void codegenModule(llvm::TargetMachine &Target, llvm::Module &m,
   // FIXME: Introduce new command line switch default-data-layout to
   // override the module data layout
 
+  // Emit each module with its own TargetMachine: LLVM's ELF object file
+  // lowering remembers the addresses of all llvm.used globals it has seen and
+  // never forgets them. With a shared TargetMachine, a global of a later module
+  // which happens to be allocated at the address of an already freed llvm.used
+  // global would be emitted with the SHF_GNU_RETAIN flag, depending on the
+  // memory layout of the compiler process.
+  const std::unique_ptr<TargetMachine> moduleTarget(
+      Target.getTarget().createTargetMachine(
+#if LLVM_VERSION_MAJOR >= 21
+          Target.getTargetTriple(),
+#else
+          Target.getTargetTriple().str(),
+#endif
+          Target.getTargetCPU(), Target.getTargetFeatureString(),
+          Target.Options, Target.getRelocationModel(), Target.getCodeModel(),
+          Target.getOptLevel()));
+
   // Create a PassManager to hold and optimize the collection of passes we are
   // about to build.
   legacy::PassManager Passes;
 
   // Add internal analysis passes from the target machine.
-  Passes.add(
-      createTargetTransformInfoWrapperPass(Target.getTargetIRAnalysis()));
+  Passes.add(createTargetTransformInfoWrapperPass(
+      moduleTarget->getTargetIRAnalysis()));
 
   // Add an appropriate TargetLibraryInfo pass for the module's triple.
   auto tlii = createTLII(m);
   Passes.add(new llvm::TargetLibraryInfoWrapperPass(*tlii));
 
-  if (Target.addPassesToEmitFile(
+  if (moduleTarget->addPassesToEmitFile(
           Passes,
           out.os(), // Output file
           nullptr,  // DWO output file
