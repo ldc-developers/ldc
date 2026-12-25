@@ -22,6 +22,30 @@
 #include "gen/uda.h"
 #include "ir/irdsymbol.h"
 
+// MSVC aligns globals by size too on 64-bit targets, and clang relies on it
+// when accessing a global defined elsewhere (AArch64; x86_64 since clang 23).
+// Mirrors clang's Microsoft64BitMinGlobalAlign().
+static llvm::MaybeAlign getMinMSVCGlobalAlignment(uint64_t size) {
+  if (size >= 64)
+    return llvm::Align(16);
+  if (size >= 8)
+    return llvm::Align(8);
+  if (size >= 2)
+    return llvm::Align(4);
+  return {};
+}
+
+// Whether the variable itself has an explicit alignment. The frontend also
+// copies an alignment of the type to the variable, and applies `#pragma pack`
+// to ImportC variables, although that is about struct members only.
+// An align() that equals the one of the type can't be told apart and is treated
+// as the type's. The global then may get a higher alignment than with clang,
+// which can add padding between globals in a custom section.
+static bool hasOwnAlignment(VarDeclaration *vd) {
+  return !vd->alignment.isDefault() && !vd->alignment.isPack() &&
+         vd->alignment.get() != dmd::alignment(vd->type).get();
+}
+
 //////////////////////////////////////////////////////////////////////////////
 
 LLValue *IrGlobal::getValue(bool define) {
@@ -141,6 +165,18 @@ void IrGlobal::define() {
   auto gvar = llvm::cast<LLGlobalVariable>(value);
   gvar = gIR->setGlobalVarInitializer(gvar, initVal, V);
   value = gvar;
+
+  // Only for definitions: an external global may come from an object file with
+  // a lower alignment. An align() on the variable is respected, like in clang.
+  const auto &triple = *global.params.targetTriple;
+  if (triple.isWindowsMSVCEnvironment() && triple.isArch64Bit() &&
+      V->_linkage() != LINK::d && !hasOwnAlignment(V)) {
+    if (const auto minAlignment = getMinMSVCGlobalAlignment(
+            gDataLayout->getTypeAllocSize(gvar->getValueType()))) {
+      gvar->setAlignment(
+          std::max(gvar->getAlign().valueOrOne(), *minAlignment));
+    }
+  }
 
   // dllexport isn't supported for thread-local globals (MSVC++ neither);
   // don't let LLVM create a useless /EXPORT directive (yields the same linker
