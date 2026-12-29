@@ -37,12 +37,20 @@ mixin template DefineTestOneInput(alias FuzzTarget, bool initializeDRuntime = tr
         // Do druntime initialization and de-initialization through module ctor/dtor.
         // Choose a low priority = 10, to hopefully init before (de-init after) standard D module ctors (dtors).
         __gshared static bool runtimeInitialized = false;
-        pragma(crt_constructor, 10)
-        void initDRuntime()
+        version (Windows)
         {
-            import core.runtime : rt_init;
-            rt_init();
-            runtimeInitialized = true;
+            // rt_init uses the GC here, and CRT constructors of the default priority register the GCs.
+            // LLVMFuzzerTestOneInput initializes druntime on its first call instead.
+        }
+        else
+        {
+            pragma(crt_constructor, 10)
+            void initDRuntime()
+            {
+                import core.runtime : rt_init;
+                rt_init();
+                runtimeInitialized = true;
+            }
         }
 
         pragma(crt_destructor, 10)
@@ -58,6 +66,19 @@ mixin template DefineTestOneInput(alias FuzzTarget, bool initializeDRuntime = tr
     pragma(mangle, "LLVMFuzzerTestOneInput") // Work around https://issues.dlang.org/show_bug.cgi?id=12575
     extern (C) int LLVMFuzzerTestOneInput(const(ubyte*) data, size_t size)
     {
+        static if (initializeDRuntime)
+        {
+            version (Windows)
+            {
+                if (!runtimeInitialized)
+                {
+                    import core.runtime : rt_init;
+                    rt_init();
+                    runtimeInitialized = true;
+                }
+            }
+        }
+
         try
         {
             // Call the user's function
