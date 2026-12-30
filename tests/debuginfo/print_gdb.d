@@ -4,7 +4,7 @@
 
 // RUN: %ldc -I%S -g -of=%t %s %S/inputs/import_a.d %S/inputs/import_b.d
 // RUN: sed -e "/^\\/\\/ GDB:/!d" -e "s,// GDB:,," %s >%t.gdb
-// RUN: env LANG=C gdb %t --batch -x %t.gdb >%t.out 2>&1
+// RUN: env LANG=C gdb -nx %t --batch -x %t.gdb >%t.out 2>&1
 // RUN: FileCheck %s -check-prefix=CHECK < %t.out
 module print_gdb;
 
