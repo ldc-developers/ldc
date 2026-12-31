@@ -610,7 +610,11 @@ void DtoDeclareFunction(FuncDeclaration *fdecl, const bool willDefine) {
 
   // First apply the TargetMachine attributes and NonLazyBind attribute,
   // such that they can be overridden by UDAs.
-  applyTargetMachineAttributes(*func, *gTargetMachine);
+  // Skip LLVM intrinsics: module-default target-cpu/target-features (and
+  // frame-pointer/unsafe-fp-math) belong on caller functions, not bodyless
+  // intrinsic declarations.
+  if (!func->isIntrinsic())
+    applyTargetMachineAttributes(*func, *gTargetMachine);
   if (!fdecl->fbody && opts::noPLT) {
     // Add `NonLazyBind` attribute to function declarations,
     // the codegen options allow skipping PLT.
