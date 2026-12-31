@@ -51,13 +51,13 @@ runs:
           sudo ln -sf $tool-${{ inputs.clang_major }} /usr/bin/$tool
           $tool --version
         done
-    - name: 'macOS: Install Homebrew clang and lld ${{ inputs.clang_major }}' # see mimalloc comment in ../3-build-native/action.yml
+    - name: 'macOS: Install Homebrew clang ${{ inputs.clang_major }}' # see mimalloc comment in ../3-build-native/action.yml
       if: runner.os == 'macOS'
       shell: bash
       run: |
         set -eux
         major='${{ inputs.clang_major }}'
-        brew install llvm@$major lld@$major
+        brew install llvm@$major
         # https://github.com/llvm/llvm-project/issues/155531#issuecomment-3229499205
         if [[ '${{ inputs.arch }}' == arm64 ]]; then
           prefix="/opt/homebrew/opt/llvm@$major"
