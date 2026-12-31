@@ -1073,8 +1073,29 @@ DISubprogram DIBuilder::CreateFunction(DIScope scope, llvm::StringRef name,
                                        DIFlags flags) {
   const auto dispFlags =
       llvm::DISubprogram::toSPFlags(isLocalToUnit, isDefinition, isOptimized);
+
+  // LTO merges types with the same identifier across modules, which doesn't work
+  // if they contain function definitions. So emit a declaration in the type, and
+  // have the definition refer to it (DW_AT_specification).
+  llvm::DISubprogram *declaration = nullptr;
+  if (isDefinition) {
+    auto parentType = llvm::dyn_cast_or_null<llvm::DICompositeType>(scope);
+    if (parentType && !parentType->getIdentifier().empty()) {
+      // Must be distinct; LLVM would otherwise reuse the declaration from another
+      // module in the same context, possibly referring to that module's CU.
+      declaration = llvm::DISubprogram::getDistinct(
+          IR->context(), scope, name, linkageName, file, lineNo, ty,
+          /*ScopeLine=*/0, /*ContainingType=*/nullptr, /*VirtualIndex=*/0,
+          /*ThisAdjustment=*/0, flags,
+          llvm::DISubprogram::toSPFlags(isLocalToUnit, /*IsDefinition=*/false,
+                                        isOptimized),
+          /*Unit=*/nullptr);
+    }
+  }
+
   return DBuilder.createFunction(scope, name, linkageName, file, lineNo, ty,
-                                 scopeLine, flags, dispFlags);
+                                 scopeLine, flags, dispFlags,
+                                 /*TParams=*/nullptr, declaration);
 }
 
 DISubprogram DIBuilder::EmitThunk(llvm::Function *Thunk, FuncDeclaration *fd) {
