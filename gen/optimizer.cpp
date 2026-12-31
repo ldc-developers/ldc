@@ -42,6 +42,9 @@
 #include "llvm/TargetParser/Triple.h"
 #include "llvm/Analysis/InlineCost.h"
 #include "llvm/Analysis/TargetLibraryInfo.h"
+#if LLVM_VERSION_MAJOR >= 22
+#include "llvm/IR/SystemLibraries.h"
+#endif
 #include "llvm/Analysis/TargetTransformInfo.h"
 #include "llvm/IR/DataLayout.h"
 #include "llvm/IR/LegacyPassNameParser.h"
@@ -144,6 +147,48 @@ static cl::opt<bool>
     disableSLPVectorization("disable-slp-vectorization", cl::ZeroOrMore,
                             cl::desc("Disable the slp vectorization pass"));
 
+#ifndef IN_JITRT
+#if LLVM_VERSION_MAJOR >= 22
+using VecLibEnum = llvm::VectorLibrary;
+#else
+using VecLibEnum = TargetLibraryInfoImpl::VectorLibrary;
+#endif
+
+static cl::opt<VecLibEnum> fVecLib(
+    "fveclib", cl::ZeroOrMore,
+    cl::desc("Use the given vector math functions library (link explicitly; "
+             "applies to pure LLVM math intrinsics such as llvm_exp):"),
+    cl::init(VecLibEnum::NoLibrary),
+    cl::values(
+        clEnumValN(VecLibEnum::NoLibrary, "none",
+                   "Do not use a vector math library"),
+        clEnumValN(VecLibEnum::Accelerate, "Accelerate",
+                   "Apple Accelerate framework"),
+        clEnumValN(VecLibEnum::DarwinLibSystemM, "Darwin_libsystem_m",
+                   "Darwin libsystem_m"),
+#if LLVM_VERSION_MAJOR >= 21
+        clEnumValN(VecLibEnum::LIBMVEC, "libmvec",
+                   "GLIBC vector math library"),
+#else
+        clEnumValN(VecLibEnum::LIBMVEC_X86, "libmvec",
+                   "GLIBC vector math library"),
+#endif
+        clEnumValN(VecLibEnum::MASSV, "MASSV",
+                   "IBM MASS vector library"),
+        clEnumValN(VecLibEnum::SVML, "SVML",
+                   "Intel Short Vector Math Library"),
+        clEnumValN(VecLibEnum::SLEEFGNUABI, "SLEEF",
+                   "SLEEF SIMD library"),
+        clEnumValN(VecLibEnum::ArmPL, "ArmPL",
+                   "Arm Performance Libraries")
+#if LLVM_VERSION_MAJOR >= 19
+        ,
+        clEnumValN(VecLibEnum::AMDLIBM, "AMDLIBM",
+                   "AMD Math Vector library")
+#endif
+    ));
+#endif // !IN_JITRT
+
 static cl::opt<int> fSanitizeMemoryTrackOrigins(
     "fsanitize-memory-track-origins", cl::ZeroOrMore, cl::init(0),
     cl::desc(
@@ -188,10 +233,15 @@ llvm::CodeGenOptLevel codeGenOptLevel() {
 }
 
 std::unique_ptr<TargetLibraryInfoImpl> createTLII(llvm::Module &M) {
-  auto tlii = new TargetLibraryInfoImpl(Triple(M.getTargetTriple()));
+  const Triple triple(M.getTargetTriple());
+  auto tlii = new TargetLibraryInfoImpl(triple);
   // The -disable-simplify-libcalls flag actually disables all builtin optzns.
   if (disableSimplifyLibCalls)
     tlii->disableAllFunctions();
+#ifndef IN_JITRT
+  else if (fVecLib != VecLibEnum::NoLibrary)
+    tlii->addVectorizableFunctionsFromVecLib(fVecLib, triple);
+#endif
   return std::unique_ptr<TargetLibraryInfoImpl>(tlii);
 }
 
@@ -657,6 +707,9 @@ void outputOptimizationSettings(llvm::raw_ostream &hash_os) {
   hash_os << disableLoopUnrolling;
   hash_os << disableLoopVectorization;
   hash_os << disableSLPVectorization;
+#ifndef IN_JITRT
+  hash_os << static_cast<int>(fVecLib.getValue());
+#endif
 }
 
 #ifdef IN_JITRT
