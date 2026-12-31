@@ -124,11 +124,12 @@ version (LDC)
 {
     pragma(inline, true):
 
-    // http://llvm.org/docs/LangRef.html#llvm-sqrt-intrinsic
-    // sqrt(x) when x is less than zero is undefined
-    float  sqrt(float  x) { return x < 0 ? float.nan  : llvm_sqrt(x); }
-    double sqrt(double x) { return x < 0 ? double.nan : llvm_sqrt(x); }
-    real   sqrt(real   x) { return x < 0 ? real.nan   : llvm_sqrt(x); }
+    // For IEEE-754 types, LLVM 7+ defines llvm.sqrt to return the same value as
+    // libm sqrt (qNaN for x < 0, preserves -0.0, +inf, qNaN) without trapping or
+    // setting errno.
+    float  sqrt(float  x) { return llvm_sqrt(x); }
+    double sqrt(double x) { return llvm_sqrt(x); }
+    real   sqrt(real   x) { return llvm_sqrt(x); }
 }
 else
 {
@@ -582,4 +583,32 @@ T toPrec(T:real)(real f)  { pragma(inline, false); return f; }
     assert(approxEqual(toPrec!float(PIF), PIF));
     assert(approxEqual(toPrec!double(PIF), PIF));
     assert(approxEqual(toPrec!real(PIF), PIF));
+}
+
+@safe unittest
+{
+    // Verify IEEE-754 edge cases for sqrt across float, double, and real.
+    static void checkSqrt(T)()
+    {
+        immutable T negZero = -T(0.0);
+        immutable T posZero =  T(0.0);
+        immutable T negOne  = -T(1.0);
+        immutable T four    =  T(4.0);
+
+        assert(sqrt(four) == T(2.0));
+        assert(sqrt(posZero) == T(0.0) && T(1.0) / sqrt(posZero) == T.infinity);
+        assert(sqrt(negZero) == T(0.0) && T(1.0) / sqrt(negZero) == -T.infinity);
+        assert(sqrt(T.infinity) == T.infinity);
+
+        immutable T sNeg = sqrt(negOne);
+        assert(sNeg != sNeg);
+        immutable T sNegInf = sqrt(-T.infinity);
+        assert(sNegInf != sNegInf);
+        immutable T sNan = sqrt(T.nan);
+        assert(sNan != sNan);
+    }
+
+    checkSqrt!float();
+    checkSqrt!double();
+    checkSqrt!real();
 }
