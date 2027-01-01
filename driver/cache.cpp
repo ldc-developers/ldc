@@ -175,9 +175,8 @@ bool isPruningEnabled() {
   return false;
 }
 
-llvm::sys::TimePoint<std::chrono::seconds> getTimeNow() {
-  using namespace std::chrono;
-  return time_point_cast<seconds>(system_clock::now());
+llvm::sys::TimePoint<> getTimeNow() {
+  return std::chrono::system_clock::now();
 }
 
 /// A raw_ostream that creates a hash of what is written to it.
