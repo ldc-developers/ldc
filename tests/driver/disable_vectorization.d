@@ -8,9 +8,10 @@
 // RUN: %ldc -mtriple=x86_64-linux-gnu -output-s -of=%t.s -O -disable-loop-vectorization %s
 // RUN: FileCheck %s --check-prefix=ALL --check-prefix=NOLOOP < %t.s
 
-// `-Oz` is equivalent to `-O -disable-loop-vectorization` wrt. vectorization defaults
+// `-Oz` is equivalent to `-O -disable-loop-vectorization` wrt. vectorization defaults,
+// but also keeps the loop in add_static, so there's nothing to vectorize for SLP
 // RUN: %ldc -mtriple=x86_64-linux-gnu -output-s -of=%t.s -Oz %s
-// RUN: FileCheck %s --check-prefix=ALL --check-prefix=NOLOOP < %t.s
+// RUN: FileCheck %s --check-prefix=ALL --check-prefix=DISABLED < %t.s
 
 // RUN: %ldc -mtriple=x86_64-linux-gnu -output-s -of=%t.s -O -disable-loop-vectorization -disable-slp-vectorization %s
 // RUN: FileCheck %s --check-prefix=ALL --check-prefix=DISABLED < %t.s
@@ -41,10 +42,7 @@ void add_static(@restrict ref float[4] a, @restrict const ref float[4] b, @restr
     // ENABLED: addps
     // NOLOOP: addps
     // DISABLED-NOT: addps
-    // manually unrolled, as `-Oz` doesn't unroll
-    a[0] = b[0] + c[0];
-    a[1] = b[1] + c[1];
-    a[2] = b[2] + c[2];
-    a[3] = b[3] + c[3];
+    foreach (i; 0 .. a.length)
+        a[i] = b[i] + c[i];
     // ALL: .size	_D21disable_vectorization10add_staticFKG4fKxG4fKxQfZv
 }
