@@ -403,6 +403,28 @@ static std::optional<PGOOptions> getPGOOptions() {
 }
 #endif // !IN_JITRT
 
+// Adds the `optsize` (-Os and -Oz) and `minsize` (-Oz) attributes to all
+// function definitions, like clang. Many LLVM passes and the backends check
+// these instead of the optimization level, and LLVM 23+ has no size levels
+// anymore.
+static void addSizeAttributes(llvm::Module &M) {
+  const unsigned sizeLevelVal = sizeLevel();
+  if (sizeLevelVal == 0)
+    return;
+
+  for (auto &F : M) {
+    // an explicit strategy (@optStrategy, @llvmAttr) takes precedence; LLVM
+    // rejects optsize/minsize in combination with optnone and optdebug
+    if (F.isDeclaration() || F.hasOptNone() || F.hasOptSize() ||
+        F.hasFnAttribute(llvm::Attribute::OptimizeForDebugging))
+      continue;
+
+    F.addFnAttr(llvm::Attribute::OptimizeForSize);
+    if (sizeLevelVal > 1)
+      F.addFnAttr(llvm::Attribute::MinSize);
+  }
+}
+
 static PipelineTuningOptions getPipelineTuningOptions(unsigned optLevelVal, unsigned sizeLevelVal) {
   PipelineTuningOptions pto;
 
@@ -597,6 +619,8 @@ bool ldc_optimize_module(llvm::Module *M, llvm::TargetMachine *TM) {
   if (getComputeTargetType(M) == ComputeBackend::SPIRV)
     return false;
 #endif
+
+  addSizeAttributes(*M);
 
   runOptimizationPasses(M, TM);
 

@@ -8,9 +8,10 @@
 // RUN: %ldc -mtriple=x86_64-linux-gnu -output-s -of=%t.s -O -disable-loop-vectorization %s
 // RUN: FileCheck %s --check-prefix=ALL --check-prefix=NOLOOP < %t.s
 
-// `-Oz` is equivalent to `-O -disable-loop-vectorization` wrt. vectorization defaults
+// `-Oz` is equivalent to `-O -disable-loop-vectorization` wrt. vectorization defaults,
+// but also keeps the loop in add_static, so there's nothing to vectorize for SLP
 // RUN: %ldc -mtriple=x86_64-linux-gnu -output-s -of=%t.s -Oz %s
-// RUN: FileCheck %s --check-prefix=ALL --check-prefix=NOLOOP < %t.s
+// RUN: FileCheck %s --check-prefix=ALL --check-prefix=DISABLED < %t.s
 
 // RUN: %ldc -mtriple=x86_64-linux-gnu -output-s -of=%t.s -O -disable-loop-vectorization -disable-slp-vectorization %s
 // RUN: FileCheck %s --check-prefix=ALL --check-prefix=DISABLED < %t.s
