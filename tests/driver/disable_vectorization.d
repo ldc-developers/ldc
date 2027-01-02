@@ -41,7 +41,10 @@ void add_static(@restrict ref float[4] a, @restrict const ref float[4] b, @restr
     // ENABLED: addps
     // NOLOOP: addps
     // DISABLED-NOT: addps
-    foreach (i; 0 .. a.length)
-        a[i] = b[i] + c[i];
+    // manually unrolled, as `-Oz` doesn't unroll
+    a[0] = b[0] + c[0];
+    a[1] = b[1] + c[1];
+    a[2] = b[2] + c[2];
+    a[3] = b[3] + c[3];
     // ALL: .size	_D21disable_vectorization10add_staticFKG4fKxG4fKxQfZv
 }
