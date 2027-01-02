@@ -8,6 +8,7 @@
 - Supports LLVM 18 - 23.
 
 #### Bug fixes
+- x86-64 SysV: Over-aligned (`alignof > 8`) aggregates which don't fit in the remaining argument registers are now passed on the stack with their full size and alignment, like C/C++ compilers do. (#3557, #5337)
 - GC2Stack: Avoid stack overflows caused by promoting dynamically sized GC allocations inside loops to the stack at `-O2`/`-O3`. (#5314)
 - Android:
   - Fix some `signal.h` bindings in druntime. This also fixes `ldc2` stack-corruption crashes with the prebuilt Android packages. (#4383, #5321, #5323)

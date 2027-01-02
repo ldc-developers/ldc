@@ -114,7 +114,8 @@ struct RegCount {
  * This type is used to force LLVM to pass a LL aggregate in memory,
  * on the function parameters stack. We need this to prevent LLVM
  * from passing an aggregate partially in registers, partially in
- * memory.
+ * memory, and to pass over-aligned aggregates which don't fit in the
+ * remaining registers with their full size and alignment (#3557).
  * This is achieved by passing a pointer to the aggregate and using
  * the byval LLVM attribute.
  */
@@ -248,13 +249,16 @@ void X86_64TargetABI::rewriteArgument(IrFuncTy &fty, IrFuncTyArg &arg,
       argTypesRewrite.applyToIfNotObsolete(arg, rewrittenType);
   }
 
-  if (regCount.trySubtract(arg) == RegCount::ArgumentWouldFitInPartially) {
-    // pass the LL aggregate with byval attribute to prevent LLVM from passing
-    // it partially in registers, partially in memory
+  const auto result = regCount.trySubtract(arg);
+  if (result == RegCount::ArgumentWouldFitInPartially ||
+      (result == RegCount::ArgumentDoesntFitIn && &arg != fty.ret &&
+       originalLType->isAggregateType() && DtoAlignment(arg.type) > 8)) {
+    // Pass the complete aggregate byval when it cannot be assigned wholly to
+    // registers, preserving its size and alignment on the stack.
     assert(originalLType->isAggregateType());
-    IF_LOG Logger::cout() << "Passing byval to prevent register/memory mix: "
-                          << arg.type->toChars() << " (" << *originalLType
-                          << ")\n";
+    IF_LOG Logger::cout()
+        << "Passing byval because aggregate doesn't fit in registers: "
+        << arg.type->toChars() << " (" << *originalLType << ")\n";
     byvalRewrite.applyTo(arg);
   }
 }
